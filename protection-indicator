@@ -1,0 +1,103 @@
+#!/bin/bash
+# 「システムと App の保護の上書き」の表示を消す/戻す (macOS 27.3+)
+# 使い方: ./protection-indicator hide|show|status
+set -euo pipefail
+
+UA=com.apple.universalaccess
+KEY=APIUsageLiveActivityHiddenClients
+AX=com.apple.accessibility.AXVisualSupportAgent
+CC="$HOME/Library/Group Containers/group.com.apple.controlcenter/Library/Preferences/group.com.apple.controlcenter"
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+die() { echo "error: $*" >&2; exit 1; }
+get() { plutil -extract "$1" raw -o - "$2" 2>/dev/null; }          # plist の値を1つ読む
+has() { plutil -extract "$1" xml1 -o /dev/null "$2" 2>/dev/null; } # キーがあるか
+
+# 設定を $tmp に読み込む。apps は [キー, 値, キー, 値, ...] の配列
+load() {
+    defaults export $UA "$tmp/ua" || die "$UA を読めません"
+    defaults export "$CC" - 2>/dev/null | plutil -extract trackedApplications raw -o - - 2>/dev/null |
+        base64 -D >"$tmp/apps" || die "Control Center の設定を読めません。フルディスクアクセスが必要です"
+}
+
+# 非表示にしているもの
+hidden() {
+    local i=0
+    while get "$KEY.$i" "$tmp/ua"; do i=$((i + 1)); done
+}
+
+# 保護の上書きを使っているもの
+clients() {
+    get DisplayInUseState "$tmp/ua" | base64 -D >"$tmp/state" || return 0
+    local i=0 id
+    while has "clients.$i" "$tmp/state"; do
+        if id=$(get "clients.$i.client.identityKey" "$tmp/state"); then
+            id=${id#bundle:}
+            echo "${id#path:}"
+        fi
+        i=$((i + 1))
+    done
+}
+
+# メニューバーアイコンの許可リスト内の位置 (キーの番号)。なければ失敗
+entry() {
+    local i=0
+    while has "$i" "$tmp/apps"; do
+        if [ "$(get "$i.bundle._0" "$tmp/apps")" = "$AX" ]; then echo "$i"; return; fi
+        i=$((i + 2))
+    done
+    return 1
+}
+
+# アイコンの isAllowed を $1 (true/false) にする
+allow() {
+    local i key="{\"bundle\":{\"_0\":\"$AX\"}}"
+    if i=$(entry); then
+        plutil -replace "$((i + 1)).isAllowed" -bool "$1" "$tmp/apps"
+    elif [ "$1" = false ]; then
+        plutil -insert 0 -json "{\"isAllowed\":false,\"location\":$key,\"menuItemLocations\":[$key]}" "$tmp/apps"
+        plutil -insert 0 -json "$key" "$tmp/apps"
+    else
+        return 0
+    fi
+    defaults write "$CC" trackedApplications -data "$(xxd -p "$tmp/apps" | tr -d '\n')"
+}
+
+restart() { killall AXVisualSupportAgent MenuBarAgent 2>/dev/null || true; }
+
+case "${1:-}" in
+hide)
+    load
+    ids=()
+    while IFS= read -r id; do
+        if [ -n "$id" ]; then ids+=("$id"); fi
+    done < <({ hidden; clients; } | sort -u)
+    if [ ${#ids[@]} -gt 0 ]; then defaults write $UA $KEY -array "${ids[@]}"; fi
+    defaults write $AX "NSStatusItem VisibleCC Item-0" -bool false
+    defaults -currentHost write $AX "NSStatusItem VisibleCC Item-0" -bool false
+    allow false
+    restart
+    echo "非表示にしました (${#ids[@]} 件)"
+    ;;
+show)
+    load
+    if has $KEY "$tmp/ua"; then defaults delete $UA $KEY; fi
+    defaults delete $AX "NSStatusItem VisibleCC Item-0" 2>/dev/null || true
+    defaults -currentHost delete $AX "NSStatusItem VisibleCC Item-0" 2>/dev/null || true
+    allow true
+    restart
+    echo "表示に戻しました"
+    ;;
+status)
+    load
+    echo "非表示:"; hidden | sed 's/^/  /'
+    echo "保護の上書きを使用中:"; clients | sed 's/^/  /'
+    if i=$(entry); then echo "アイコンの isAllowed: $(get "$((i + 1)).isAllowed" "$tmp/apps")"; else echo "アイコンの項目: なし"; fi
+    ;;
+*)
+    echo "usage: $0 hide|show|status" >&2
+    exit 2
+    ;;
+esac
