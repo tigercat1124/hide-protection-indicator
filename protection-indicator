@@ -1,6 +1,6 @@
 #!/bin/bash
-# 「システムと App の保護の上書き」の表示を消す/戻す (macOS 27.3+)
-# 使い方: ./protection-indicator hide|show|status
+# Hide/show the "System & App Protection Override" indicators (macOS 27.3+)
+# Usage: ./protection-indicator hide|show|status
 set -euo pipefail
 
 UA=com.apple.universalaccess
@@ -12,23 +12,23 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 die() { echo "error: $*" >&2; exit 1; }
-get() { plutil -extract "$1" raw -o - "$2" 2>/dev/null; }          # plist の値を1つ読む
-has() { plutil -extract "$1" xml1 -o /dev/null "$2" 2>/dev/null; } # キーがあるか
+get() { plutil -extract "$1" raw -o - "$2" 2>/dev/null; }          # read one plist value
+has() { plutil -extract "$1" xml1 -o /dev/null "$2" 2>/dev/null; } # does the key exist
 
-# 設定を $tmp に読み込む。apps は [キー, 値, キー, 値, ...] の配列
+# Load preferences into $tmp. apps is a flat [key, value, key, value, ...] array
 load() {
-    defaults export $UA "$tmp/ua" || die "$UA を読めません"
+    defaults export $UA "$tmp/ua" || die "cannot read $UA"
     defaults export "$CC" - 2>/dev/null | plutil -extract trackedApplications raw -o - - 2>/dev/null |
-        base64 -D >"$tmp/apps" || die "Control Center の設定を読めません。フルディスクアクセスが必要です"
+        base64 -D >"$tmp/apps" || die "cannot read Control Center preferences. Full Disk Access is required"
 }
 
-# 非表示にしているもの
+# currently hidden
 hidden() {
     local i=0
     while get "$KEY.$i" "$tmp/ua"; do i=$((i + 1)); done
 }
 
-# 保護の上書きを使っているもの
+# apps using Protection Override
 clients() {
     get DisplayInUseState "$tmp/ua" | base64 -D >"$tmp/state" || return 0
     local i=0 id
@@ -41,7 +41,7 @@ clients() {
     done
 }
 
-# メニューバーアイコンの許可リスト内の位置 (キーの番号)。なければ失敗
+# index of the menu bar icon key in the allowlist; fails if absent
 entry() {
     local i=0
     while has "$i" "$tmp/apps"; do
@@ -51,7 +51,7 @@ entry() {
     return 1
 }
 
-# アイコンの isAllowed を $1 (true/false) にする
+# set the icon's isAllowed to $1 (true/false)
 allow() {
     local i key="{\"bundle\":{\"_0\":\"$AX\"}}"
     if i=$(entry); then
@@ -79,7 +79,7 @@ hide)
     defaults -currentHost write $AX "NSStatusItem VisibleCC Item-0" -bool false
     allow false
     restart
-    echo "非表示にしました (${#ids[@]} 件)"
+    echo "Hidden (${#ids[@]} app(s))"
     ;;
 show)
     load
@@ -88,13 +88,13 @@ show)
     defaults -currentHost delete $AX "NSStatusItem VisibleCC Item-0" 2>/dev/null || true
     allow true
     restart
-    echo "表示に戻しました"
+    echo "Restored"
     ;;
 status)
     load
-    echo "非表示:"; hidden | sed 's/^/  /'
-    echo "保護の上書きを使用中:"; clients | sed 's/^/  /'
-    if i=$(entry); then echo "アイコンの isAllowed: $(get "$((i + 1)).isAllowed" "$tmp/apps")"; else echo "アイコンの項目: なし"; fi
+    echo "Hidden:"; hidden | sed 's/^/  /'
+    echo "Using Protection Override:"; clients | sed 's/^/  /'
+    if i=$(entry); then echo "Menu bar icon isAllowed: $(get "$((i + 1)).isAllowed" "$tmp/apps")"; else echo "Menu bar icon entry: none"; fi
     ;;
 *)
     echo "usage: $0 hide|show|status" >&2

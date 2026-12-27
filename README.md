@@ -1,61 +1,61 @@
 # Protection Indicator
 
-macOS の「システムと App の保護の上書き」を使うアプリがあるときに出る表示
-(画面上部のピル型の表示と、メニューバーのアイコン) を隠したり戻したりするツールです。
-macOS 27.3 以降が対象です。動作を試したのは 27.3.1 (Apple Silicon) の1台だけです。
+English | [日本語](README.ja.md)
 
-## 使う前に知っておいてください
+Hide or restore the indicators macOS shows while an app uses **System & App Protection Override**:
+the pill at the top of the screen and the menu bar icon.
+For macOS 27.3 or later. Tried on a single Mac only (27.3.1, Apple Silicon).
 
-- この表示は「アプリが強い権限を使っている」ことを知らせるものです。隠すと気づけなくなります。
-- このアプリには **フルディスクアクセス** (Mac 内のほぼすべてのファイルを読める権限) が必要です。
-- Apple の公証を受けていないため、初回は macOS が開くのを止めます。
-- 非公式のツールで、無保証です。macOS の更新で動かなくなることがあります。
+## Read this first
 
-## 使い方 (アプリ)
+- The indicator tells you that an app is using a powerful permission. If you hide it, you lose that notice.
+- The app needs **Full Disk Access** (permission to read almost every file on your Mac).
+- It is not notarized by Apple, so macOS blocks it the first time.
+- Unofficial, no warranty. A macOS update may break it.
 
-1. [Releases](https://github.com/tigercat1124/hide-protection-indicator/releases) から `ProtectionIndicator.zip` をダウンロードして開く
-2. `ProtectionIndicator.app` を「アプリケーション」フォルダに移して開く → 止められるので「完了」を押す
-3. `システム設定 → プライバシーとセキュリティ` の下の方にある「このまま開く」を押す
-4. `システム設定 → プライバシーとセキュリティ → フルディスクアクセス` で `+` を押し、このアプリを追加して ON
-5. アプリをもう一度開き、「隠す」か「表示に戻す」を押す
+## Using the app
 
-再起動やスリープのあとに表示が戻ったら、もう一度「隠す」を押してください。
+1. Download `ProtectionIndicator.zip` from [Releases](https://github.com/tigercat1124/hide-protection-indicator/releases) and unzip it
+2. Move `ProtectionIndicator.app` to Applications and open it. When macOS blocks it, click **Done**
+3. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**
+4. In **System Settings → Privacy & Security → Full Disk Access**, click `+`, add the app and turn it on
+5. Open the app again and click **Hide** or **Show**
 
-### やめるとき
+If the indicator comes back after a restart or sleep, click **Hide** again.
 
-「表示に戻す」を実行 → アプリを削除 → フルディスクアクセスの一覧から `−` で削除。
+### Removing it
 
-## 安全かどうか確かめるには
+Click **Show**, delete the app, then remove it from the Full Disk Access list with `−`.
 
-- 実際に処理しているのは [`protection-indicator`](protection-indicator) という約120行のスクリプト1つです。
-  読めない場合は、詳しい人か AI に中身を見てもらってください。
-- スクリプトにインターネット通信はありません。書き換えるのは下の「仕組み」の設定だけです
-  (ほかに、作業用の一時ファイルを作って終了時に消します)。
-- ダウンロードしたファイルが配布元と同じかは、`shasum -a 256 ProtectionIndicator.zip` の結果を
-  Releases に書かれた値と比べると確認できます。
+## Checking that it is safe
 
-## ターミナルで使う
+- All the work is done by one short script, [`protection-indicator`](protection-indicator), about 120 lines.
+  If you cannot read it, ask someone who can, or an AI assistant.
+- The script makes no network connections. It only changes the settings listed under "How it works"
+  (and creates temporary files that it deletes on exit).
+- To check your download, compare the output of `shasum -a 256 ProtectionIndicator.zip`
+  with the value on the release page.
+
+## Terminal
 
 ```bash
-./protection-indicator hide     # 隠す
-./protection-indicator show     # 表示に戻す
-./protection-indicator status   # 現在の状態を見る
+./protection-indicator hide
+./protection-indicator show
+./protection-indicator status
 ```
 
-この場合は、アプリではなくターミナルにフルディスクアクセスが必要です。
-その権限はターミナルで動く全プログラムに及ぶので、使い終わったら OFF にしてください。
+Here the terminal, not the app, needs Full Disk Access. That permission applies to every program
+run in the terminal, so turn it off when you are done. `./build.sh` builds the app yourself.
 
-アプリは `./build.sh` で自分で作ることもできます。
+## How it works
 
-## 仕組み
+- Adds the apps in use to `APIUsageLiveActivityHiddenClients` in `com.apple.universalaccess`
+- Turns off the `AXVisualSupportAgent` menu bar item and sets `isAllowed` to false
+  in Control Center's `trackedApplications`
+- Restarts `AXVisualSupportAgent` and `MenuBarAgent`
 
-- `com.apple.universalaccess` の `APIUsageLiveActivityHiddenClients` に、使用中のアプリを追加する
-- `AXVisualSupportAgent` のアイコン表示設定と、Control Center の `trackedApplications` の
-  `isAllowed` を false にする
-- `AXVisualSupportAgent` と `MenuBarAgent` を再起動する
+`show` empties the hidden list, including anything you hid by other means.
 
-`show` は非表示リストを空にします (このツール以外で隠したものも表示に戻ります)。
+## Credits and license
 
-## 参考・ライセンス
-
-[Disbar](https://github.com/stuible/disbar) (MIT) の仕組みを参考にしています。このツールは [MIT License](LICENSE) です。
+Based on the approach of [Disbar](https://github.com/stuible/disbar) (MIT). Released under the [MIT License](LICENSE).
