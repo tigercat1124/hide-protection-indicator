@@ -77,8 +77,12 @@ hide)
     if [ ${#ids[@]} -gt 0 ]; then defaults write $UA $KEY -array "${ids[@]}"; fi
     defaults write $AX "NSStatusItem VisibleCC Item-0" -bool false
     defaults -currentHost write $AX "NSStatusItem VisibleCC Item-0" -bool false
-    allow false
+    # MenuBarAgent honors isAllowed=false only when it changes after the icon
+    # exists: allow, restart, wait for the icon, then disallow (no restart after).
+    allow true
     restart
+    sleep 3
+    allow false
     echo "Hidden (${#ids[@]} app(s))"
     ;;
 show)

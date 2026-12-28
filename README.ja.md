@@ -36,12 +36,14 @@ macOS 27.3 以降が対象です。動作を試したのは 27.3.1 (Apple Silico
 - ダウンロードしたファイルが配布元と同じかは、`shasum -a 256 ProtectionIndicator.zip` の結果を
   Releases に書かれた値と比べると確認できます。
 
-## ターミナルで使う
+## スクリプトをターミナルで使う
+
+Releases から `protection-indicator-script.zip` をダウンロードして展開し、そのフォルダで実行します。
 
 ```bash
-./protection-indicator hide     # 隠す
-./protection-indicator show     # 表示に戻す
-./protection-indicator status   # 現在の状態を見る
+bash protection-indicator hide     # 隠す
+bash protection-indicator show     # 表示に戻す
+bash protection-indicator status   # 現在の状態を見る
 ```
 
 この場合は、アプリではなくターミナルにフルディスクアクセスが必要です。

@@ -36,12 +36,14 @@ Click **Show**, delete the app, then remove it from the Full Disk Access list wi
 - To check your download, compare the output of `shasum -a 256 ProtectionIndicator.zip`
   with the value on the release page.
 
-## Terminal
+## Script (Terminal)
+
+Download `protection-indicator-script.zip` from Releases, unzip it, and in that folder run:
 
 ```bash
-./protection-indicator hide
-./protection-indicator show
-./protection-indicator status
+bash protection-indicator hide
+bash protection-indicator show
+bash protection-indicator status
 ```
 
 Here the terminal, not the app, needs Full Disk Access. That permission applies to every program
